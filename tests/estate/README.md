@@ -1,17 +1,20 @@
-# tests/estate — a two-fort fixture estate
+# tests/estate — a three-fort fixture estate
 
-The smallest estate the framework's modules can evaluate against: two
+The smallest estate the framework's modules can evaluate against: three
 plain forts, their manifests, the mesh peers file, the per-host sops
 rules, the lab CA and a secrets file per host with the key names and no
 values. Nothing here decrypts and nothing here is real.
 
-The two forts are the two plain shapes (forts#142). `plain-fort` is a
-lab VM: `[libvirt]`, the qcow runtime, a static LAN block.
+The forts are the plain shape on each platform (forts#142). `plain-fort`
+is a lab VM: `[libvirt]`, the qcow runtime, a static LAN block.
 `plain-cloud-fort` is a linode: `[linode]`, the linode runtime, no LAN
-block. Neither has a `[cluster]` table, so neither runs k3s or flux. The
-pair is what proves the two tables of a manifest decide two things — the
-provider table picks the runtime module, the `[cluster]` table picks the
-cluster.
+block. `plain-metal-fort` is a machine: `[baremetal]`, the baremetal
+runtime, the LAN block matched by MAC, and the seed reader on the writer
+channel (forts#125). None has a `[cluster]` table, so none runs k3s or
+flux. The set is what proves the two tables of a manifest decide two
+things — the provider table picks the runtime module, the `[cluster]`
+table picks the cluster — and that the seed reader composes on every
+platform the runtime modules name.
 
 `estate.toml` names a forge hub (`[hubs.forge]`) in another estate, and
 `mesh/peers.json` carries that host as `remotes.forge`. The pair is what

@@ -10,7 +10,11 @@
 #      partition 1 (label `ESP`) and the root as partition 2 (ext4, label
 #      `nixos`) — and systemd-boot on the ESP. This module supplies what
 #      a machine needs that a VM does not. The image carries no host key
-#      (#659); the channel that places one on this platform is #658.
+#      (#659): `fort baremetal write` places it on the written root over its ssh
+#      session to the installer, before the first boot — the writer
+#      channel of runtime/seed.nix (forts#125), enabled below so a root
+#      without the key stops in the initrd rather than activating with
+#      no secret.
 #
 # What makes the image hardware-neutral, so scaffold and mint need to
 # know nothing about the box (the four facts a hand-generated
@@ -41,8 +45,9 @@
 { lib, ... }:
 
 {
-  imports = [ ./platform.nix ];
+  imports = [ ./platform.nix ./seed.nix ];
   sfi.platform = "baremetal";
+  sfi.seed.enable = lib.mkDefault true;
 
   hardware.enableAllHardware = true;
   hardware.cpu.amd.updateMicrocode = lib.mkDefault true;

@@ -32,9 +32,10 @@ import (
 //     path). The channel is a NoCloud cidata volume pulumi-libvirt
 //     attaches to the domain (#657).
 //   - baremetal: ~/.cache/forts/<host>-nixos.img, the raw-efi build, which
-//     a human writes to the machine's disk (docs/baremetal.md). The
-//     channel — the same cidata layout on a USB stick — is #658 and is
-//     not built yet, so a baremetal provision waits for it.
+//     `fort baremetal write` streams to the machine's disk over ssh to the
+//     installer booted on it (docs/reference/baremetal-write.md). The channel is
+//     that session: the verb places the key on the written root before
+//     the first boot (forts#125).
 //
 // The graft this verb performed until #659 (guestfish writing the key
 // into the image; the baremetal variant kept it last) is gone, and with
@@ -124,14 +125,10 @@ func plainImage(v variantSpec, host string, entry manifest.Host, src, out string
 		return err
 	}
 	fmt.Printf("== done: %s\n", out)
-	if b := entry.Baremetal(); b != nil {
-		// No provider consumes this one: the writer is a human at the
-		// machine. The host key's channel for this platform is #658.
-		disk := b.Disk
-		if disk == "" {
-			disk = "<disk>"
-		}
-		fmt.Printf("== next: write it to %s from a live ISO (docs/baremetal.md)\n", disk)
+	if entry.Baremetal() != nil {
+		// No provider consumes this one: fort baremetal write does, over ssh to
+		// the installer a human boots on the machine (forts#125).
+		fmt.Printf("== next: boot the NixOS minimal ISO on the machine, then fort baremetal write %s root@<installer> (docs/reference/baremetal-write.md)\n", host)
 		return nil
 	}
 	fmt.Printf("== next: fort provision %s --image %s\n", host, out)
@@ -162,14 +159,16 @@ func imageVariant(host string, h manifest.Host) variantSpec {
 }
 
 // channel names the seed channel of a variant (modules/runtime/seed.nix's
-// names), for the verb's next-step line. The baremetal channel is #658
-// and has no name yet.
+// names), for the verb's next-step line. The baremetal channel is the
+// writer's ssh session (forts#125).
 func (v variantSpec) channel() string {
 	switch v.variant {
 	case "linode":
 		return "linode-metadata"
 	case "qcow":
 		return "nocloud"
+	case "baremetal":
+		return "writer"
 	}
 	return ""
 }

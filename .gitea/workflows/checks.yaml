@@ -68,6 +68,7 @@ jobs:
           nix eval --json .#nixosModules --apply builtins.attrNames
           nix eval --raw .#nixosConfigurations.plain-fort.config.system.build.toplevel.drvPath
           nix eval --raw .#nixosConfigurations.plain-cloud-fort.config.system.build.toplevel.drvPath
+          nix eval --raw .#nixosConfigurations.plain-metal-fort.config.system.build.toplevel.drvPath
           nix eval --raw .#nixosConfigurations.linked-fort.config.system.build.toplevel.drvPath
           nix eval --raw .#nixosConfigurations.admin-fort.config.system.build.toplevel.drvPath
           nix eval --raw .#nixosConfigurations.admin-open-fort.config.system.build.toplevel.drvPath

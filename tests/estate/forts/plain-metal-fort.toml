@@ -1,0 +1,9 @@
+# Test fixture: a plain fort on lab hardware (forts#142) — [baremetal]
+# with no [cluster] table. No backend raises it: fort baremetal write puts the image
+# on the disk over ssh to a live ISO (docs/reference/baremetal-write.md).
+mesh_ip = "10.1.0.94"
+
+[baremetal]
+ip = "10.0.0.94"
+mac = "f8:ce:72:02:05:08"
+disk = "/dev/nvme0n1"

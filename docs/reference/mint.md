@@ -34,8 +34,8 @@ Consequences worth knowing:
   recipient in the sops rule is derived from it, and the provision reads the
   same key back — `fort provision` hands it to the platform's channel
   (the Linode Metadata service, #606; the lab's NoCloud volume, #657;
-  the baremetal stick, #658) — so the host boots already able to
-  decrypt. The image never carries it (#659).
+  and on hardware `fort baremetal write` places it on the written root itself,
+  forts#125) — so the host boots already able to decrypt. The image never carries it (#659).
 - **Nothing is ever printed but public material**: the host's age
   recipient, the cluster's, the wireguard public key.
 

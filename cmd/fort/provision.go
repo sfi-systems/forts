@@ -66,7 +66,7 @@ func provision(args []string) error {
 		return err
 	}
 	if !entry.Realized() {
-		return fmt.Errorf("host %q is [%s]: no backend raises it — `fort image %s`, then write the image to the machine by hand (docs/baremetal.md)", host, entry.Provider, host)
+		return fmt.Errorf("host %q is [%s]: no backend raises it — `fort image %s`, then `fort baremetal write %s root@<installer>` (docs/reference/baremetal-write.md)", host, entry.Provider, host, host)
 	}
 	if _, err := os.Stat(filepath.Join(root, "nixos/hosts", host, "default.nix")); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: nixos/hosts/%s/default.nix missing — `fort scaffold %s` first?\n", host, host)

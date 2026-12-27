@@ -12,6 +12,10 @@
     "xsltproc": "libxslt.bin"
   },
   "ambient": {
+    "ssh": {
+      "attr": "openssh",
+      "why": "`write` drives the installer through the operator's own client — their config, their agent, their keys — and a client of the closure's would read none of them"
+    },
     "nix": {
       "attr": "nix",
       "why": "it is the client of the host's own daemon; `image` builds with it, `check --eval` evaluates with it"

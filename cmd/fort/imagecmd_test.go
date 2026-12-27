@@ -29,9 +29,9 @@ func TestImageVariant(t *testing.T) {
 		t.Errorf("metal: %+v", metal)
 	}
 	// linode's key travels through the Metadata channel (#606), qcow's
-	// through the NoCloud volume (#657); baremetal's channel is #658 and
-	// has no name yet
-	if cloud.channel() != "linode-metadata" || lab.channel() != "nocloud" || metal.channel() != "" {
+	// through the NoCloud volume (#657), baremetal's through the writer's
+	// ssh session (forts#125)
+	if cloud.channel() != "linode-metadata" || lab.channel() != "nocloud" || metal.channel() != "writer" {
 		t.Errorf("channels: cloud=%q lab=%q metal=%q", cloud.channel(), lab.channel(), metal.channel())
 	}
 	// The variant is the provider table's, not the [cluster] table's
@@ -40,7 +40,7 @@ func TestImageVariant(t *testing.T) {
 	for _, tc := range []struct{ host, variant, attr, ext, channel string }{
 		{"plain-fort", "qcow", "./nixos#plain-fort-qcow", ".qcow2", "nocloud"},
 		{"plain-cloud-fort", "linode", "./nixos#plain-cloud-fort-linode", ".img.gz", "linode-metadata"},
-		{"plain-metal-fort", "baremetal", "./nixos#plain-metal-fort-baremetal", ".img", ""},
+		{"plain-metal-fort", "baremetal", "./nixos#plain-metal-fort-baremetal", ".img", "writer"},
 	} {
 		v := imageVariant(tc.host, hosts[tc.host])
 		if v.variant != tc.variant || v.attr != tc.attr || v.ext() != tc.ext || v.channel() != tc.channel {

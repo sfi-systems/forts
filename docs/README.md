@@ -212,7 +212,7 @@ That image is pre-configured to look up the estate repo and begin reconciling. N
 | --- | --- |
 | `libvirt` | any libvirt hypervisor |
 | `linode` | the only cloud provider supported atm. Any that allow upload of custom VM disk images should be supportable in the future |
-| `baremetal` | Works in practice but not automated yet |
+| `baremetal` | a machine on the LAN: boot a live NixOS ISO on it and `fort baremetal write` puts the image and the host key on its disk over ssh; no pulumi stack ([write](reference/write.md)) |
 
 #### Fort cli is a pulumi wrapper
 

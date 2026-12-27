@@ -16,3 +16,9 @@ creation_rules:
       - age:
           - age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpq0d5e6m
   # END fort sops rule: plain-fort
+  # BEGIN fort sops rule: plain-metal-fort
+  - path_regex: secrets/plain-metal-fort\.yaml$
+    key_groups:
+      - age:
+          - age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpq0d5e6m
+  # END fort sops rule: plain-metal-fort

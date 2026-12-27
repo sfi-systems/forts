@@ -23,7 +23,7 @@ pinned=$(ref "${channels[0]}")
 grep -q "nixpkgs.url = \"github:NixOS/nixpkgs/$pinned\";" "$repo/flake.nix" \
   || { echo "error: flake.nix does not pin $pinned, the first channel of cmd/fort/channels" >&2; exit 1; }
 
-hosts=(plain-fort plain-cloud-fort linked-fort admin-fort admin-open-fort cloud-fort public-fort)
+hosts=(plain-fort plain-cloud-fort plain-metal-fort linked-fort admin-fort admin-open-fort cloud-fort public-fort)
 for ch in "${channels[@]:1}"; do
   r=$(ref "$ch")
   echo "== $r"

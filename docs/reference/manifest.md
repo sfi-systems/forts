@@ -52,7 +52,7 @@ datastore = "sqlite"
 ip = "10.0.0.6"
 mac = "f8:ce:72:02:05:07"    # the NIC the address goes on — a dock's USB NIC
                              # is renamed whenever it moves ports
-disk = "/dev/nvme0n1"        # the writer's target (docs/baremetal.md)
+disk = "/dev/nvme0n1"        # the disk fort baremetal write writes (baremetal-write.md)
 ```
 
 ```toml

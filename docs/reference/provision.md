@@ -14,8 +14,8 @@ hypervisor and the pool the manifest names, #27) — and the stack is
 named after the host, so `pulumi
 <anything> -s <host>` from `provisioning/pulumi` under the same environment is
 always a first-class escape hatch. A `[baremetal]` host has no backend
-and is refused here: its image is written by hand
-([baremetal.md](baremetal.md)).
+and is refused here: [`fort baremetal write`](baremetal-write.md) puts its image on the
+machine ([baremetal.md](baremetal.md)).
 
 ## The image is a provision input, not a resource
 
@@ -97,11 +97,12 @@ secret the fort holds, and the provider keeps copies of an image we
 cannot delete (#605 has the facts). So **the image carries no secret,
 the host key travels through a channel the platform provides, and one
 NixOS module reads it before activation.** The repo stays the key store
-([mint](mint.md)); the channel is the only road from it to the host. Two
-channels exist: the Linode Metadata service (#606) and the lab's NoCloud
-volume (#657). The baremetal channel — the same `cidata` layout on a USB
-stick — is #658, not built; a baremetal provision waits for it
-([baremetal.md](baremetal.md)).
+([mint](mint.md)); the channel is the only road from it to the host. Three
+channels exist: the Linode Metadata service (#606), the lab's NoCloud
+volume (#657), and on hardware the writer's own ssh session — [`fort
+write`](baremetal-write.md) places the key on the written root before the first
+boot, so the initrd finds it there (forts#125; the USB stick of #658 was
+retired by that decision).
 
 **The seed** is the ed25519 host key as `fort mint` wrote it into
 `nixos/secrets/<host>.yaml`: `ssh-host-key`, then `ssh-host-key.pub`, the
@@ -263,9 +264,9 @@ the instance — the metadata cannot change on a running one. That matches
 [`mint`](mint.md)'s restore-not-rotate rule: a re-run restores the same
 identity, and a rotation is a deliberate re-provision.
 
-**What remains.** The baremetal stick (#658), and the re-provision of
-production (#660) and of the lab forts provisioned before the channel, are
-#605's open steps. The root disk and the recovery image (#607) still
+**What remains.** The re-provision of production (#660) and of the lab
+forts provisioned before the channel are #605's open steps; the first
+`fort baremetal write` on a machine (sfi/estate-hub#100) proves the writer channel. The root disk and the recovery image (#607) still
 hold every secret in plain text, and so does the seed volume in the lab
 pool: the channel narrows the trust to the platform's metadata store
 and the hypervisor, it does not remove it.

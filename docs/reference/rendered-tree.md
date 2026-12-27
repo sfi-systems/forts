@@ -204,8 +204,8 @@ lab shapes have no disk tier.
 with the age key derived from the host's SSH ed25519 host key. `fort
 mint` mints that key, and the initrd places it before activation: from
 the Linode Metadata channel (forts#606) or the NoCloud cidata volume
-(forts#657); the baremetal image carries no key, and its channel is
-forts#658. Secrets are split per host, so a host declares only the keys
+(forts#657); on hardware `fort baremetal write` places it on the written root
+before the first boot (forts#125). Secrets are split per host, so a host declares only the keys
 it carries and no declared-but-absent secret fails the activation. The
 file declares `wireguard-private-key`; `k3s-server` declares `k3s-token`
 and `ops-console` declares `ops-password-hash` on their own.

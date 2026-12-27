@@ -126,6 +126,14 @@ var completions = map[string]verbSpec{
 		{name: "image", kind: paths},
 		yesFlag,
 	}, args: []candidates{realized}},
+	// The baremetal family (forts#125): a sub-verb word first — write —
+	// then a [baremetal] host, then the installer's ssh target, which
+	// nothing in the tree can offer.
+	"baremetal": {flags: []flagSpec{
+		{name: "image", kind: paths},
+		{name: "disk", kind: opaque},
+		yesFlag,
+	}, args: []candidates{words("write"), unrealized, nil}},
 	"preview":          {flags: []flagSpec{{name: "all"}, {name: "refresh"}, {name: "expect-no-changes"}}, args: []candidates{realized}},
 	"mint":             {args: []candidates{manifests}},
 	"console-password": {flags: []flagSpec{{name: "rotate"}, {name: "show"}}, args: []candidates{manifests}},
@@ -402,6 +410,12 @@ func manifestsWhere(cx *completeCx, keep func(manifest.Host) bool) []string {
 // refuse a [baremetal] host by name, which has no stack by design.
 func realized(cx *completeCx) []string {
 	return manifestsWhere(cx, manifest.Host.Realized)
+}
+
+// unrealized: the [baremetal] forts — no backend raises them, `fort
+// write` does (forts#125).
+func unrealized(cx *completeCx) []string {
+	return manifestsWhere(cx, func(h manifest.Host) bool { return h.Baremetal() != nil })
 }
 
 // clusters: the forts with a [cluster] table, for the two verbs that

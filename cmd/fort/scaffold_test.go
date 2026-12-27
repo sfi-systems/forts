@@ -368,7 +368,7 @@ func TestFixtureEstateIsScaffoldOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(fixtures, ",") != "plain-cloud-fort,plain-fort" {
+	if strings.Join(fixtures, ",") != "plain-cloud-fort,plain-fort,plain-metal-fort" {
 		t.Fatalf("the fixture estate declares %v — add the new fort to flake.nix and to the nix job of .gitea/workflows/checks.yaml, then name it here", fixtures)
 	}
 	for _, host := range fixtures {

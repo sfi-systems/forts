@@ -221,7 +221,7 @@ func planDismantle(root, host string) (*dismantlePlan, error) {
 	}
 	p.residue = scanResidue(root, host, append(p.settled(), p.removes...), edited)
 	if !entry.Realized() {
-		p.notes = append(p.notes, "["+entry.Provider+"]: no backend raised this host, so there is no stack. Power the machine off and wipe its disk by hand (docs/baremetal.md).")
+		p.notes = append(p.notes, "["+entry.Provider+"]: no backend raised this host, so there is no stack. Power the machine off and wipe its disk by hand (docs/reference/baremetal.md).")
 	}
 	if est, err := estate.Load(root); err == nil && est.Anonymous() {
 		p.notes = append(p.notes, "no deploy key on the forge: the estate clones anonymously (estate.toml [source]); fort destroy has none to revoke.")

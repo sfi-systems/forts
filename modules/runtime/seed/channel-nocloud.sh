@@ -16,8 +16,9 @@
 # The mount is read-only and undone before the seed is returned, so nothing
 # of the initrd's view of the volume survives into stage 2.
 #
-# The same layout serves the baremetal channel (#658): a second USB stick
-# labelled cidata, with a longer wait for USB enumeration.
+# The baremetal platform reads no volume: its channel is the writer's ssh
+# session, which places the key on the root before the first boot
+# (channel-writer.sh, forts#125).
 
 sfi_seed_dev=/dev/disk/by-label/cidata
 sfi_seed_mnt=/run/sfi-seed

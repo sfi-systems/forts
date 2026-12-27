@@ -168,6 +168,22 @@
         ];
       };
 
+      # The plain shape on hardware (forts#125): the baremetal runtime —
+      # the all-hardware initrd, the LAN block matched by MAC, and the
+      # seed reader on the writer channel, which carries nothing at boot
+      # and must still compose (the channel table's third entry). CI
+      # evaluates it so a change to runtime/seed.nix is proven on every
+      # platform, not only the two with a provider.
+      nixosConfigurations.plain-metal-fort = lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = { inputs = { forts = self; inherit nixpkgs sops-nix; }; };
+        modules = [
+          self.nixosModules.common
+          ./tests/estate/nixos/hosts/plain-metal-fort
+          sops-nix.nixosModules.sops
+        ];
+      };
+
       # The same fort with the admin rung enabled (modules/ops/admin.nix,
       # forts#115): CI evaluates it so the `ops ALL` line, the PAM
       # stack of the sudo service and the challenge's sudoers Defaults

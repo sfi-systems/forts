@@ -61,10 +61,16 @@
 #               here so the pair is visible: the Linode channel is open to
 #               every process on the host until stage 2 blackholes it;
 #               this one was never open to anyone but root.
-#   baremetal → not yet: the same cidata layout on a USB stick follows
-#               as #658. The image carries no key on this variant either
-#               (#659), so a baremetal provision waits for that channel;
-#               enabling this module on it is an eval error until then.
+#   baremetal → writer           the key is on the root before the first
+#               boot: `fort baremetal write` streams the image to the disk over ssh
+#               to the installer and places the key on the written root
+#               through the same session (cmd/fort/write.go; the decision
+#               of 2026-12-27 on forts#125, which retired the USB stick of
+#               #658). So at boot this channel carries nothing — the unit's
+#               ConditionPathExists is the whole read — and the channel
+#               function only runs when the key is missing: it says so and
+#               fails, so a root the write did not finish stops in the
+#               initrd like the others. Nothing in the initrd, no close.
 #
 # Each channel is a pair — open in the initrd, close in stage 2 — and both
 # halves live here, so nothing platform-specific reaches a generic module.
@@ -76,6 +82,7 @@ let
   channels = {
     linode = "linode-metadata";
     qemu = "nocloud";
+    baremetal = "writer";
   };
   channel = channels.${config.sfi.platform} or null;
 
@@ -105,6 +112,7 @@ let
   channelScript = {
     linode-metadata = lib.replaceStrings [ "@udhcpcScript@" ] [ "${udhcpcScript}" ] (builtins.readFile ./seed/channel-linode-metadata.sh);
     nocloud = builtins.readFile ./seed/channel-nocloud.sh;
+    writer = builtins.readFile ./seed/channel-writer.sh;
   }.${toString channel} or "";
 in
 {
@@ -117,7 +125,7 @@ in
       assertions = [
         {
           assertion = channel != null;
-          message = "sfi.seed: no channel for sfi.platform = \"${config.sfi.platform}\" yet — the NoCloud stick for baremetal is #658; a provision on this platform waits for it";
+          message = "sfi.seed: no channel for sfi.platform = \"${config.sfi.platform}\" — every platform of runtime/platform.nix needs an entry in the channel table of runtime/seed.nix";
         }
       ];
 
@@ -228,8 +236,8 @@ in
       # `ide` bus, which is the PIIX3 IDE controller (ata_piix) on the
       # i440FX `pc` machine libvirt defaults to and a SATA port (ahci) on
       # q35. The qemu-guest profile lists both already; listed here so
-      # the channel does not depend on the profile (the baremetal stick,
-      # #658, adds usb_storage and uas in the same place).
+      # the channel does not depend on the profile. (The baremetal
+      # platform reads no volume: its channel is the writer's, above.)
       boot.initrd.availableKernelModules = [ "ata_piix" "ahci" "cdrom" ];
 
       # No close half: see the header. A block device is root-only, and

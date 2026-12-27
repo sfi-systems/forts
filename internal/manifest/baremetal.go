@@ -9,16 +9,17 @@ import (
 
 // BaremetalSpec is the [baremetal] table: a physical machine on the lab
 // LAN (#287). Like [libvirt] the static address is baked into the image;
-// unlike it there is no provider to raise the host — the image is written
-// to the machine's disk by a human at the keyboard (docs/baremetal.md),
-// and nothing in provisioning/pulumi realizes this table. It exists so the fort
-// verbs (scaffold, mint, seed, image, check) see a fort like any other.
+// unlike it there is no provider to raise the host — `fort baremetal write` puts the
+// image on the machine's disk over ssh to the installer a human boots on
+// it (docs/reference/baremetal-write.md), and nothing in provisioning/pulumi realizes
+// this table. It exists so the fort verbs (scaffold, mint, seed, image,
+// check) see a fort like any other.
 //
 //	[baremetal]
 //	ip = "10.0.0.6"
 //	mac = "f8:ce:72:02:05:07"   # the NIC the address goes on — a laptop on a
 //	                            # dock is the "several en*" case
-//	disk = "/dev/nvme0n1"       # the writer's target; informational
+//	disk = "/dev/nvme0n1"       # the disk fort baremetal write writes (--disk overrides)
 //	# lan_prefix = 24, lan_gateway = "10.0.0.1", lan_dns = ["10.0.0.2", "8.8.8.8"]
 //	# — scaffold seeds, the lab defaults when unset
 //

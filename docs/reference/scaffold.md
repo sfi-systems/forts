@@ -135,7 +135,7 @@ note says which runtime you got:
 |---|---|---|
 | `[libvirt]` | `runtime-qemu` | the static LAN block, `en*` by name; the NoCloud channel for the host key (#657) |
 | `[linode]` | `runtime-linode` | no LAN block; `resolved`; `PermitRootLogin` forced to `no` over upstream's `linode-config.nix`; Lish as the break-glass; the Metadata channel (#606) |
-| `[baremetal]` | `runtime-baremetal` | the static LAN block, by MAC where `[baremetal] mac` names one; no backend raises it, and the host key's channel is #658 |
+| `[baremetal]` | `runtime-baremetal` | the static LAN block, by MAC where `[baremetal] mac` names one; no backend raises it — [`fort baremetal write`](baremetal-write.md) puts the image and the host key on the disk |
 
 `lab-dns.nix` is imported on all three, as `k3s-server.nix` imports it
 on all three: the module pins the forge's name in a block of its own,

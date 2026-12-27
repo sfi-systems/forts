@@ -14,6 +14,7 @@
 //	fort image web3                     # (after the merge) nix build; the output is the artifact
 //	fort provision web3 --image <path>  # stage image → pulumi up → release it
 //	                                    # flux owns everything above it
+//	fort baremetal write metal root@<installer>  # a [baremetal] host: dd over ssh + the host key
 //	fort add web3 oci://…/app --version 0.1.0   # one chart's app dir (+ its route)
 //	fort seed web3                      # the Secrets its contract declares
 //	fort remove web3 app                # the inverse of add, one app
@@ -47,6 +48,8 @@ func main() {
 		err = image(os.Args[2:])
 	case "provision":
 		err = provision(os.Args[2:])
+	case "baremetal":
+		err = baremetalCmd(os.Args[2:])
 	case "preview":
 		err = preview(os.Args[2:])
 	case "mint":
@@ -124,6 +127,11 @@ func usage() {
   provision <fort> [--image <path>] [--yes]
 	  Deploy a fort. Wrapper around 'pulumi up'
 	  See docs/reference/provision.md for more information.
+
+  baremetal write <fort> <user@installer> [--image <path>] [--disk <dev>] [--yes]
+	  Deploy a [baremetal] fort: over ssh to the installer booted on the machine,
+	  write the image to its disk and place the host key on the written root.
+	  See docs/reference/baremetal-write.md for more information.
 
   dismantle <fort>
 	  Remove a fort's files that were rendered by the fort cli. Used when preparing a fort for decomission.

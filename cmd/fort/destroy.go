@@ -30,7 +30,7 @@ import (
 // A [baremetal] host has no stack by design (#287): `--no-stack` skips
 // the pulumi steps and does only what is left — the off-repo identity
 // mint registered (the deploy key). The machine itself goes by hand
-// (docs/baremetal.md). The flag is a declaration, not a detection:
+// (docs/reference/baremetal.md). The flag is a declaration, not a detection:
 // with the manifest gone nothing says whether "no stack" meant hardware
 // or a host never provisioned, and only a human knows which.
 func destroy(args []string) error {
@@ -208,7 +208,7 @@ func destroyGates(b stateBackend, pulumiDir, root, host string, onMain, clean, n
 		return "", problems
 	}
 	if !has {
-		problems = append(problems, "no stack "+host+" in "+b.where()+" — never provisioned through the CLI? (a VM raised by hand goes by hand: virsh destroy + undefine on the hypervisor; a [baremetal] host never has one: fort destroy "+host+" --no-stack, docs/baremetal.md)")
+		problems = append(problems, "no stack "+host+" in "+b.where()+" — never provisioned through the CLI? (a VM raised by hand goes by hand: virsh destroy + undefine on the hypervisor; a [baremetal] host never has one: fort destroy "+host+" --no-stack, docs/reference/baremetal.md)")
 		return "", problems
 	}
 	provider, err = b.provider(pulumiDir, host)

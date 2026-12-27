@@ -193,7 +193,7 @@ func (h Host) Cloud() bool { return h.Provider == "linode" }
 
 // Realized says whether a backend in provisioning/pulumi raises and destroys
 // this host. False for [baremetal]: the apply verbs refuse, preview
-// skips, and the image is written by hand (docs/baremetal.md).
+// skips, and `fort baremetal write` puts the image on the machine (docs/reference/baremetal-write.md).
 func (h Host) Realized() bool { return h.Provider != "" && h.Provider != "baremetal" }
 
 // Linode is the decoded [linode] table, nil for any other provider.

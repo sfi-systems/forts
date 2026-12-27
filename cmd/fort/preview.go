@@ -68,7 +68,7 @@ func preview(args []string) error {
 		for name, h := range hosts {
 			if !h.Realized() {
 				// nothing in provisioning/pulumi to diff against: a [baremetal]
-				// host has no stack by design (docs/baremetal.md).
+				// host has no stack by design (docs/reference/baremetal.md).
 				// Listed in the summary so the walk is visibly complete.
 				skipped = append(skipped, name)
 				continue
@@ -85,7 +85,7 @@ func preview(args []string) error {
 			return err
 		}
 		if !entry.Realized() {
-			return fmt.Errorf("host %q is [%s]: no backend, no stack, nothing to preview (docs/baremetal.md)", host, entry.Provider)
+			return fmt.Errorf("host %q is [%s]: no backend, no stack, nothing to preview (docs/reference/baremetal.md)", host, entry.Provider)
 		}
 		hosts[host] = entry
 		targets = []string{host}
