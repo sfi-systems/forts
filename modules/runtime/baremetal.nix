@@ -40,6 +40,26 @@
 # host's own (scaffold renders it from [baremetal], matched by MAC where
 # the manifest names one), and a physical box has a screen.
 #
+# A fort on hardware never sleeps (sfi/estate-hub#131). A VM has no lid
+# and no suspend button; a machine has both, and a laptop with a closed
+# lid is the most common first fort on hardware. logind's default on a
+# lid close is suspend, which takes k3s, the mesh and the runners down
+# with it — so the lid is ignored in all three of logind's states, and
+# every sleep verb is refused at the source (sleep.conf), which also
+# covers `systemctl suspend`, the suspend key and anything else that
+# asks logind to sleep. On a box with no lid every line is a harmless
+# no-op, which is the test that put it here.
+#
+# The test for what belongs in this module, as against the manifest's
+# [baremetal] table or the host's own file: a line goes here when it is
+# what every fort on hardware needs AND it is correct, or a harmless
+# miss, on every machine the image might be written to (both vendors'
+# microcode, the lid, the all-hardware initrd). A fact that needs a
+# per-box value goes in the [baremetal] table once a verb reads it (mac,
+# disk); a quirk nothing reads stays in the host file, which scaffold
+# never overwrites. A machine class (laptop, workstation) gets no module
+# of its own until two such facts share it.
+#
 # Priorities: mkDefault wherever the image variant defines the same
 # value, so the extended config merges cleanly (as runtime/qemu.nix).
 { lib, ... }:
@@ -68,6 +88,20 @@
   boot.loader.systemd-boot.enable = lib.mkDefault true;
   boot.loader.efi.canTouchEfiVariables = lib.mkDefault false;
   boot.loader.timeout = lib.mkDefault 1;
+
+  # Never sleep — see the header. mkDefault on every key: a host that is
+  # not a fort around the clock sets its own policy in its host file.
+  services.logind.settings.Login = {
+    HandleLidSwitch = lib.mkDefault "ignore";
+    HandleLidSwitchExternalPower = lib.mkDefault "ignore";
+    HandleLidSwitchDocked = lib.mkDefault "ignore";
+  };
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = lib.mkDefault "no";
+    AllowHibernation = lib.mkDefault "no";
+    AllowHybridSleep = lib.mkDefault "no";
+    AllowSuspendThenHibernate = lib.mkDefault "no";
+  };
 
   # Pin the image file name to what the image flow expects
   # (result/nixos.img); the upstream default embeds the NixOS label.

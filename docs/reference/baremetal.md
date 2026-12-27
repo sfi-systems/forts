@@ -36,6 +36,37 @@ fatter than a VM's (the all-hardware initrd and the firmware bundle);
 that is the price of not knowing the box; the numbers are at the end of
 this page.
 
+## What a fort on hardware does that a VM does not: never sleep
+
+A VM has no lid and no suspend button. A machine has both, and a laptop
+with its lid closed is the most common first fort on hardware. logind's
+default on a lid close is suspend, which takes k3s, the mesh and the
+runners down with it (sfi/estate-hub#131). The runtime module closes
+every path to sleep, not only the lid:
+
+| the path | the line | what it does |
+|---|---|---|
+| the lid, on battery / on power / docked | `services.logind.settings.Login.HandleLidSwitch*` = `ignore` | logind does nothing on the lid switch |
+| `systemctl suspend`, the suspend key, idle actions | `systemd.sleep.settings.Sleep.Allow*` = `no` | sleep.conf refuses every sleep verb at the source |
+
+Every line is `mkDefault`: a box that is not a fort around the clock sets
+its own policy in its host file and wins. On a box with no lid the lines
+are no-ops.
+
+### Where a hardware edge case goes
+
+The lid is the first of a kind, and the module's header carries the test
+for the next one. A line goes in `modules/runtime/baremetal.nix` when it
+is what **every** fort on hardware needs *and* it is correct, or a
+harmless miss, on **every** machine the image might be written to — the
+microcode for both vendors, the all-hardware initrd, the lid. A fact that
+needs a per-box value (the NIC, the disk) goes in the `[baremetal]` table
+once a verb reads it, and not before. A quirk nothing reads stays in the
+host file, which `scaffold` never overwrites: that is the designed home
+for the residue that is this box's alone. A machine class — laptop,
+workstation — gets no module or option of its own until two such facts
+share it.
+
 ## The NIC: match by MAC, not by name
 
 A lab VM's LAN block matches `en*` — right for a machine with exactly
