@@ -10,12 +10,12 @@ import (
 
 // The canonical home of the framework, where `fort estate init` reads the
 // latest release when no --forts is given: the public mirror, which is
-// also the flake URL an estate pins (github:streetfortress/forts/vX.Y.Z).
+// also the flake URL an estate pins (github:sfi-systems/forts/vX.Y.Z).
 // The forge is the source of truth; its ref-pusher carries main and the
 // tags here (.github/workflows/release.yml says how).
 const (
-	canonicalFlake  = "github:streetfortress/forts"
-	canonicalRemote = "https://github.com/streetfortress/forts.git"
+	canonicalFlake  = "github:sfi-systems/forts"
+	canonicalRemote = "https://github.com/sfi-systems/forts.git"
 	latestTag       = "latest"
 )
 

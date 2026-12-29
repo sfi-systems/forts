@@ -423,7 +423,7 @@ func TestRenderInitGateFollowsForge(t *testing.T) {
 // links the reference docs of the tag the estate pins.
 func TestInitAgentsMD(t *testing.T) {
 	v := testInitView
-	v.Forts = "git+https://github.com/streetfortress/forts?ref=refs/tags/v0.1.0"
+	v.Forts = "git+https://github.com/sfi-systems/forts?ref=refs/tags/v0.1.0"
 	v.ForgeTag, v.DocsURL = forgeRef(v.Forts)
 	files, err := renderInit(v)
 	if err != nil {
@@ -436,7 +436,7 @@ func TestInitAgentsMD(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"https://github.com/streetfortress/forts/tree/v0.1.0/docs/reference",
+		"https://github.com/sfi-systems/forts/tree/v0.1.0/docs/reference",
 		"`v0.1.0`",
 		"fort check --all --eval",
 		"Do not hand-edit",

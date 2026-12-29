@@ -13,8 +13,8 @@ const lockOnChannel = `{
   "nodes": {
     "forts": {
       "inputs": { "nixpkgs": ["nixpkgs"], "sops-nix": "sops-nix" },
-      "locked": { "owner": "streetfortress", "repo": "forts", "rev": "c3043cc7e92e93d07c81ddd848d964aa0f395d1c", "type": "github" },
-      "original": { "owner": "streetfortress", "ref": "v0.1.0", "repo": "forts", "type": "github" }
+      "locked": { "owner": "sfi-systems", "repo": "forts", "rev": "c3043cc7e92e93d07c81ddd848d964aa0f395d1c", "type": "github" },
+      "original": { "owner": "sfi-systems", "ref": "v0.1.0", "repo": "forts", "type": "github" }
     },
     "nixpkgs": {
       "locked": { "owner": "NixOS", "repo": "nixpkgs", "rev": "ddb397f", "type": "github" },

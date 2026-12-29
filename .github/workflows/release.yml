@@ -18,7 +18,7 @@
 # This workflow runs on GitHub only. forge.streetfortress.cloud/oss/forts
 # is the source of truth; the ref-pusher of sfi/estate-hub (#83; the
 # design is sfi/deployments#612) carries refs/heads/main and refs/tags/v*
-# to github.com/streetfortress/forts. That push carries a GitHub App
+# to github.com/sfi-systems/forts. That push carries a GitHub App
 # installation token, not a workflow's GITHUB_TOKEN, so it triggers this
 # workflow. Forgejo Actions never sees this file: .gitea/workflows/
 # exists, so the forge does not fall back to .github/workflows.

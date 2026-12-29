@@ -28,7 +28,7 @@ Credit will be recorded in the repo's git history and be made public.
 ## AI-assisted contributions
 
 We use agentic development heavily ourselves — see
-[SFI's AI disclosure](https://github.com/streetfortress/ai-disclosure). The
+[SFI's AI disclosure](https://github.com/sfi-systems/ai-disclosure). The
 same rules apply inbound:
 
 - AI-assisted contributions are welcome. Say so in the PR description.

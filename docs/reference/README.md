@@ -12,4 +12,4 @@ Because agents contribute to the reference documentation automatically as a part
 
 ---
 
-Read [SFI's AI Disclosure](https://github.com/streetfortress/ai-disclosure) to learn about our stance on LLM generated content in docs and comment strings.
+Read [SFI's AI Disclosure](https://github.com/sfi-systems/ai-disclosure) to learn about our stance on LLM generated content in docs and comment strings.

@@ -38,7 +38,7 @@ Fortunately, all of this has been documented extensively online. You **can learn
 
 ```sh
 # in ~/your/estate
-nix run github:streetfortress/forts/latest#fort -- estate init # --nixpkgs {nixos-26.11,unstable}
+nix run github:sfi-systems/forts/latest#fort -- estate init # --nixpkgs {nixos-26.11,unstable}
 git add . && git commit -m "estate init"
 ```
 

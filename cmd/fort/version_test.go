@@ -39,13 +39,13 @@ const lockOnBranch = `{
   "version": 7
 }`
 
-// The lock for `forts.url = "github:streetfortress/forts/v0.0.11"`: the
+// The lock for `forts.url = "github:sfi-systems/forts/v0.0.11"`: the
 // github fetcher records the ref bare, with no refs/tags/ prefix.
 const lockOnGithubTag = `{
   "nodes": {
     "forts": {
-      "locked": { "owner": "streetfortress", "repo": "forts", "rev": "2454416000000000000000000000000000000000", "type": "github" },
-      "original": { "owner": "streetfortress", "ref": "v0.0.11", "repo": "forts", "type": "github" }
+      "locked": { "owner": "sfi-systems", "repo": "forts", "rev": "2454416000000000000000000000000000000000", "type": "github" },
+      "original": { "owner": "sfi-systems", "ref": "v0.0.11", "repo": "forts", "type": "github" }
     },
     "root": { "inputs": { "forts": "forts" } }
   },

@@ -23,7 +23,7 @@ they stay flags; both have a default (below).
 and the floating tag `latest` names its newest release:
 
 ```sh
-nix run github:streetfortress/forts/latest#fort -- estate init
+nix run github:sfi-systems/forts/latest#fort -- estate init
 ```
 
 The estate that command writes pins the release by its fixed tag, never
@@ -177,10 +177,10 @@ mesh pin, no lab CA — `tests/github-estate` is that estate. A
 fort-hosted forge is `[hubs.forge]` ([hub.md](hub.md)).
 
 `--forts` is the framework's flake URL the estate pins, at a release
-tag: `github:streetfortress/forts/v0.1.0`, or
+tag: `github:sfi-systems/forts/v0.1.0`, or
 `git+https://<forge>/<owner>/forts?ref=refs/tags/v0.1.0` on a private
 forge. With no flag, init reads the newest release off
-`github.com/streetfortress/forts` with one `git ls-remote` — the
+`github.com/sfi-systems/forts` with one `git ls-remote` — the
 floating tag `latest` names the commit, and the `vX.Y.Z` tag at that
 commit is what init writes — and prints the URL it took. That lookup is
 the one network call init makes; `--forts` is the way around it, and the

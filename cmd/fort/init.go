@@ -184,7 +184,7 @@ func initCmd(args []string) error {
 	meshNet := fl.String("mesh", "", "the estate's WireGuard subnet, CIDR (10.2.0.0/24); fort check keeps every mesh address inside it")
 	iface := fl.String("interface", "", "the WireGuard interface name every host gives this mesh (wg-second; at most 15 characters); default wg0")
 	zone := fl.String("zone", "", "the DNS zone of the mesh: every host on it is <host>.<zone> (docs/mesh.md); default <name>"+estate.DefaultZoneSuffix)
-	forts := fl.String("forts", "", "the framework's flake URL, inputs.forts of the estate flake (github:streetfortress/forts/v0.1.0, or git+https://<forge>/<owner>/forts?ref=refs/tags/v0.1.0 on a private forge); default the latest release, read off "+canonicalRemote)
+	forts := fl.String("forts", "", "the framework's flake URL, inputs.forts of the estate flake (github:sfi-systems/forts/v0.1.0, or git+https://<forge>/<owner>/forts?ref=refs/tags/v0.1.0 on a private forge); default the latest release, read off "+canonicalRemote)
 	nixpkgs := fl.String("nixpkgs", defaultChannel(), "the NixOS channel the estate's hosts build against, one of "+strings.Join(channels(), ", ")+"; the estate pins it and forts follows (docs/reference/release.md)")
 	knownHosts := fl.String("known-hosts", "", "the forge's SSH host key as one known_hosts line (ssh-keyscan -p <port> <forge>); on the ssh route every clone a fort makes pins it, and no fort evaluates until the estate names one. Unread on the anonymous (https) route")
 	acmeEmail := fl.String("acme-email", "", "the public ACME account's contact; set, the shared layer carries a Let's Encrypt ClusterIssuer")

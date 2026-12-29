@@ -8,7 +8,7 @@ artifact versioning: one repo, one product, one tag). An estate reaches
 a release through its lock: `nixos/flake.nix` names the tag,
 
 ```nix
-forts.url = "github:streetfortress/forts/v0.1.0";
+forts.url = "github:sfi-systems/forts/v0.1.0";
 forts.inputs.nixpkgs.follows = "nixpkgs";
 nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 sops-nix.follows = "forts/sops-nix";
@@ -224,7 +224,7 @@ On
 an estate whose `forts.url` names a branch it says so: a branch is not a
 release, and such an estate has no release note to read. The floating
 tag `latest` on the forge is for the bootstrap command only —
-`nix run github:streetfortress/forts/latest#fort -- estate init` (#321)
+`nix run github:sfi-systems/forts/latest#fort -- estate init` (#321)
 writes a fixed tag into the new estate — and an estate that pins
 `latest` gets the same warning.
 
