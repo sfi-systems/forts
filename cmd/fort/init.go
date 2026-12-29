@@ -444,18 +444,19 @@ func renderInit(v initView) ([]scaffoldFile, error) {
 
 // ageKeyFileHint names where localAdmin looks, for the error that
 // asks for an --admin.
-const ageKeyFileHint = "$SOPS_AGE_KEY_FILE or ~/.config/sops/age/keys.txt"
+const ageKeyFileHint = "$SOPS_AGE_KEY_FILE, or sops/age/keys.txt under $XDG_CONFIG_HOME, ~/.config or ~/Library/Application Support"
 
 // localAdmin is the admin recipient init uses when no --admin is given:
 // the first age key of the operator's own key file, the one sops reads
-// ($SOPS_AGE_KEY_FILE, else <user config dir>/sops/age/keys.txt). The
+// ($SOPS_AGE_KEY_FILE, else <user config dir>/sops/age/keys.txt, the
+// config dir as sops resolves it: userConfigDir, state.go). The
 // recipient is the "# public key:" comment age-keygen writes, or derived
 // from the AGE-SECRET-KEY line when the comment is missing. The secret is
 // read to derive the recipient and never printed.
 func localAdmin() (recipient, from string, err error) {
 	path := os.Getenv("SOPS_AGE_KEY_FILE")
 	if path == "" {
-		dir, err := os.UserConfigDir()
+		dir, err := userConfigDir()
 		if err != nil {
 			return "", "", err
 		}

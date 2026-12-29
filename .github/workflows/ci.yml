@@ -20,7 +20,18 @@ on:
 
 jobs:
   go:
-    runs-on: ubuntu-latest
+    # Both hosts people run the CLI from. The forge's runner is Linux
+    # only and missed two host-shaped failures: forts#314 (macOS, where
+    # os.UserConfigDir ignores XDG_CONFIG_HOME) and forts#341 (NixOS,
+    # where /usr/bin holds only env). The mirror has macOS runners, so
+    # the Mac is covered here. The mirror receives main and the release
+    # tags (ref-pusher), so a Mac-only failure shows after the merge,
+    # not before it; the NixOS side is the forge's (forts#343).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
 

@@ -31,7 +31,10 @@ The estate that command writes pins the release by its fixed tag, never
 
 **The admin recipient.** With no `--admin`, init reads the first age key
 of the file that sops reads: `$SOPS_AGE_KEY_FILE`, else
-`~/.config/sops/age/keys.txt`. It prints the recipient it took. `--admin`
+`sops/age/keys.txt` under the config dir as sops resolves it —
+`$XDG_CONFIG_HOME` when set, else `~/.config` on Linux and
+`~/Library/Application Support` on a Mac. It prints the recipient it
+took. `--admin`
 overrides the file. When there is no key file, `--admin` is required.
 
 When the file is the `estate.toml` at the root of the checkout, init

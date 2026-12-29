@@ -69,11 +69,24 @@ func offlineBackend(root string) stateBackend {
 	return stateBackend{kind: estate.StateRepo, url: "file://" + dir, dir: dir}
 }
 
+// userConfigDir is the user's config dir as sops finds it: $XDG_CONFIG_HOME
+// when set, else os.UserConfigDir — ~/.config on Linux, ~/Library/
+// Application Support on a Mac. Go's os.UserConfigDir ignores
+// XDG_CONFIG_HOME on darwin; sops (age/keysource.go) reads it there
+// first, and localAdmin (init.go) reads the key file sops reads, so the
+// two must agree on every platform (forts#314).
+func userConfigDir() (string, error) {
+	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
+		return dir, nil
+	}
+	return os.UserConfigDir()
+}
+
 // localStateDir is the local backend's directory: <config dir>/forts/
-// states/<estate> — ~/.config on Linux, ~/Library/Application Support
-// on a Mac. The estate's name keeps two estates on one machine apart.
+// states/<estate> (userConfigDir). The estate's name keeps two estates
+// on one machine apart.
 func localStateDir(estateName string) (string, error) {
-	cfg, err := os.UserConfigDir()
+	cfg, err := userConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("the local state backend needs a config dir: %w", err)
 	}

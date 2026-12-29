@@ -120,8 +120,12 @@ func TestWriteDrivesTheInstaller(t *testing.T) {
 	bin := t.TempDir()
 	rec := filepath.Join(bin, "rec")
 	os.MkdirAll(rec, 0o755)
+	// The test narrows PATH to the fake's directory (below), so the fake
+	// restores the PATH the test started with for its own tr and cat.
+	// Not /usr/bin:/bin: on NixOS those hold env and sh and nothing else
+	// (forts#341).
 	fake := `#!/bin/sh
-PATH=/usr/bin:/bin   # the test's PATH holds only this fake
+PATH=` + shellQuote(os.Getenv("PATH")) + `   # the test's PATH holds only this fake
 # the remote command is the last argument; -O exit has none
 for a in "$@"; do last=$a; done
 # one line per call: the script argument spans lines

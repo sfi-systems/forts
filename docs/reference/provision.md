@@ -410,7 +410,7 @@ every refresh. Where it keeps them is the estate's choice, in
 |---|---|---|
 | `repo` (absent) | `provisioning/pulumi/state/`, committed — the state PR after every apply | one operator: the owning repo is where state lives, and a new estate needs no store before its first fort |
 | `s3` | an S3-compatible bucket, read and written by pulumi directly | a team, or an operator and a CI runner: two writers of one committed JSON blob conflict in git, a bucket serialises them |
-| `local` | `<config dir>/forts/states/<estate>/` — `~/.config` on Linux, `~/Library/Application Support` on a Mac — outside the git tree | an estate that wants neither. Nothing backs the directory up: every apply verb warns, and a lost directory is a lost stack |
+| `local` | `<config dir>/forts/states/<estate>/` — `$XDG_CONFIG_HOME` when set, else `~/.config` on Linux and `~/Library/Application Support` on a Mac, the config dir as sops resolves it — outside the git tree | an estate that wants neither. Nothing backs the directory up: every apply verb warns, and a lost directory is a lost stack |
 
 Only the checkpoint moves. `Pulumi.<host>.yaml` — the stack's config:
 its encryption salt, `forts:imageId`, `forts:seed`, `forts:libvirtUri` —

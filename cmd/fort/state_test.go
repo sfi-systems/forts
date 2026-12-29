@@ -22,6 +22,21 @@ func fileBackend(dir string) stateBackend {
 // The three backends (forts#248): the repo's is the default and reads as
 // before; local is a directory under the user's config dir, named after
 // the estate; s3 is a URL and no directory.
+// The config dir is sops's: $XDG_CONFIG_HOME wins on every platform,
+// and without it the dir is Go's — which on darwin ignores XDG, the
+// reason this is a function (forts#314).
+func TestUserConfigDirFollowsSops(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "/x/cfg")
+	if got, err := userConfigDir(); err != nil || got != "/x/cfg" {
+		t.Errorf("with XDG: %q %v", got, err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", "")
+	want, _ := os.UserConfigDir()
+	if got, err := userConfigDir(); err != nil || got != want {
+		t.Errorf("without XDG: %q %v, want %q", got, err, want)
+	}
+}
+
 func TestStateBackendFor(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "xdg"))
