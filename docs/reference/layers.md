@@ -131,6 +131,14 @@ the core's `fort seed` executes every inventory of the fort, in
 dependency order, whoever rendered it ([seed](seed.md)); the core's
 `fort check` gates every one of them.
 
+A layer's renders carry the same three classes the core's do
+([rendered-tree.md](rendered-tree.md), "The three classes"): its
+scaffold prints `◆` for a default, `○` for a file it appends to, `●` for
+a file the estate owns from then on, and its `check` warns when a
+default differs from the render, the way the core's does. The classes
+are a convention a layer follows in its own verbs, not a hook: the core
+calls nothing.
+
 Everywhere else there is no hook in the core: the order is this table.
 A layer that needs the core to call it at a point this table does not
 name has found a gap in the core, and that is an issue there — the

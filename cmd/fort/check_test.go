@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -213,5 +214,38 @@ func TestLanFindings(t *testing.T) {
 	}
 	if got := lanFindings(t.TempDir(), "h", load("[cluster]\n[linode]\nregion = \"r\"\ntype = \"t\"\n")); len(got) != 0 {
 		t.Errorf("cloud fort: %+v", got)
+	}
+}
+
+// The drift finding (oss/forts#345): a ◆ default that differs from the
+// render is a warning that names the flag; an edited ● host file is
+// nobody's business here; all defaults matching is one ✓; a plain fort
+// has no defaults and says nothing.
+func TestScaffoldDriftFindings(t *testing.T) {
+	hosts, problems, err := manifest.LoadAll("testdata")
+	if err != nil || len(problems) > 0 {
+		t.Fatal(err, problems)
+	}
+	root := t.TempDir()
+	files := render(t, "lab-fort", hosts["lab-fort"])
+	if _, err := applyScaffold(root, "lab-fort", files, scaffoldOpts{}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	fs := scaffoldDriftFindings(root, "lab-fort", hosts["lab-fort"], testEstate)
+	if len(fs) != 1 || fs[0].level != "ok" || !strings.Contains(fs[0].msg, "defaults match") {
+		t.Errorf("fresh render: %+v", fs)
+	}
+	const def = "flux/clusters/lab-fort/infrastructure.yaml"
+	writeFile(t, root, def, readFile(t, filepath.Join(root, def))+"# drift\n")
+	writeFile(t, root, "nixos/hosts/lab-fort/default.nix", "{ ... }: { }\n")
+	fs = scaffoldDriftFindings(root, "lab-fort", hosts["lab-fort"], testEstate)
+	if len(fs) != 1 || fs[0].level != "warning" || fs[0].dir != def || !strings.Contains(fs[0].msg, "fort scaffold lab-fort --refresh") {
+		t.Errorf("one drifted default: %+v", fs)
+	}
+	if fs := scaffoldDriftFindings(t.TempDir(), "plain-fort", hosts["plain-fort"], testEstate); len(fs) != 0 {
+		t.Errorf("a plain fort has no defaults: %+v", fs)
+	}
+	if fs := scaffoldDriftFindings(t.TempDir(), "lab-fort", hosts["lab-fort"], testEstate); len(fs) != 0 {
+		t.Errorf("an unscaffolded fort is the structure check's finding, not this one: %+v", fs)
 	}
 }

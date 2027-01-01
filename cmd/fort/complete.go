@@ -117,7 +117,7 @@ var completions = map[string]verbSpec{
 		{name: "admin", kind: opaque},
 		{name: "operator-key", kind: opaque},
 	}, args: []candidates{words("init", "link"), nil}},
-	"scaffold": {args: []candidates{manifests}},
+	"scaffold": {flags: []flagSpec{{name: "refresh"}, {name: "diff"}}, args: []candidates{manifests}},
 	"image": {flags: []flagSpec{
 		{name: "from", kind: paths},
 		{name: "out", kind: dirsOnly},

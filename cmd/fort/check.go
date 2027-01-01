@@ -124,6 +124,7 @@ func check(args []string) error {
 		// The LAN block: the gateway on the subnet, and the host file
 		// in step with the manifest (forts#265).
 		findings = append(findings, lanFindings(root, fort, entry)...)
+		findings = append(findings, scaffoldDriftFindings(root, fort, entry, est)...)
 		// The inventories against their Secrets (forts#250, #88).
 		findings = append(findings, inventoryFindings(root, fort)...)
 		errors += reportFindings(os.Stdout, fort, findings, o.annotate)
@@ -643,6 +644,39 @@ func checkVars(root, dir string, inv *inventory.Inventory) []finding {
 		for _, k := range sf.Keys {
 			check(sf.File+"/"+k.Name, k.Spec)
 		}
+	}
+	return out
+}
+
+// scaffoldDriftFindings (oss/forts#345): each ◆ default of the fort's
+// render that exists and differs from what this release's scaffold
+// renders, as a warning — a hand edit, or an older release's render — and
+// one ✓ when every default matches. A warning, never an error: the gate
+// of a bump PR is where a release's changed default speaks first
+// (release.md, "The bump"), and a release must not turn an estate red
+// over a file `fort scaffold <fort> --refresh` rewrites. A ● or ○ file
+// is never compared: the host file is the estate's, and the anchored
+// files are judged by the lines they must carry, elsewhere in this gate.
+func scaffoldDriftFindings(root, fort string, entry manifest.Host, est estate.Estate) []finding {
+	files, err := renderScaffold(fort, entry, est)
+	if err != nil {
+		return []finding{{"error", manifest.Path(fort), "the render failed: " + err.Error()}}
+	}
+	defaults := 0
+	for _, f := range files {
+		if f.class == classDefault && exists(root, f.path) {
+			defaults++
+		}
+	}
+	if defaults == 0 {
+		return nil
+	}
+	var out []finding
+	for _, f := range scaffoldDrift(root, files) {
+		out = append(out, finding{"warning", f.path, fmt.Sprintf("differs from what this release's fort scaffold renders (a ◆ default) — fort scaffold %s --refresh takes the release's; a change of your own belongs in a kustomize patch beside it, or upstream; fort scaffold %s --diff shows the difference", fort, fort)})
+	}
+	if len(out) == 0 {
+		out = append(out, finding{"ok", filepath.Join("flux/clusters", fort), fmt.Sprintf("the %d ◆ defaults match this release's render", defaults)})
 	}
 	return out
 }

@@ -1,7 +1,7 @@
 # fort scaffold — the host's generated surface
 
 ```
-fort scaffold <host | forts/<host>.toml>
+fort scaffold <host | forts/<host>.toml> [--refresh | --diff]
 ```
 
 The argument is the host or the path of its manifest: write
@@ -196,25 +196,49 @@ var its cluster-vars lacks) until `fort scaffold <host>` adds
 the line — the one key scaffold appends to an existing
 `cluster-vars.yaml`, below.
 
-## Force-no semantics
+## The three classes
 
-The apply lays a file down only when it does not exist; an existing one is
-reported `○ exists — kept` and never touched. Two lines are the
-exceptions, both appends to an existing file with comments and order
-kept: the `ESTATE_NAME` line of an existing `cluster-vars.yaml` (a
-cluster-vars without it gains the line; one that has it — whatever the
-value — is kept as it is), and the `gateway` entry of an existing apps
-root kustomization (a fort scaffolded before the battery moved here
-gains the entry and the battery beside it on a re-run; one that lists
-it is kept). So:
+Every rendered file has a class, and the mark the report prints is the
+class (oss/forts#345). Each class is one rule:
 
-- the manifest seeds the host once; hand refinements live in the files and
-  are never clobbered;
-- a re-run after a template change shows what would be *new*, not a diff
-  against your edits;
-- the committed `flux/clusters/*` dirs are still byte-identical to a
-  fresh render (the test `TestScaffoldMatchesCommittedClusters` says so —
-  luxor, hand-bootstrapped, is the recorded exception).
+| mark | class | the rule |
+| --- | --- | --- |
+| `◆` | default | the framework owns the content. The file equals the render, or `fort check` warns and names the flag; `fort scaffold <host> --refresh` rewrites it. A change of the estate's goes in a kustomize patch beside it, never into it. |
+| `○` | anchored | the framework owns some lines. The render's lines must be present; the estate appends freely; nothing rewrites the file. |
+| `●` | owned | the estate's from the first commit. Seeded once, never compared, never rewritten. |
+
+For this verb: the flux cluster files (`flux-system/*`,
+`infrastructure.yaml`, `apps.yaml`) and the battery's two objects
+(`gateway.yaml`, `redirect-https.yaml`) are defaults; `cluster-vars.yaml`,
+the apps root kustomization and the gateway kustomization are anchored
+— the files `add` and a layer's scaffold append to; the two host files
+are owned.
+
+The apply follows the class. A file that does not exist is written:
+`◆` for a default, `●` for the rest, new and the estate's from here. An
+existing `●` or `○` file is kept (an anchored file shows its class on
+the re-runs, as `○`); two
+anchored files gain a line when they lack it, with comments and order
+kept: the `ESTATE_NAME` line of `cluster-vars.yaml`, and the `gateway`
+entry of the apps root kustomization (a fort scaffolded before the
+battery moved here gains the entry and the battery beside it on a
+re-run). An existing `◆` default is compared with the render: equal
+prints `◆ matches the render`; different prints `○ exists — differs from
+the render` and names `--refresh`, and the file is not touched.
+
+- `--refresh` rewrites the defaults that differ, and nothing else. It is
+  the verb the bump PR runs when the new release's gate names a drifted
+  default ([release.md](release.md), "The bump").
+- `--diff` prints the difference per drifted default, the committed file
+  first so the render reads as the change, and writes nothing.
+
+So: the manifest seeds the host once and hand refinements in the
+estate's files are never clobbered; a re-run after a template change
+shows what would be new and which defaults moved, not a diff against
+your edits; and the committed `flux/clusters/*` dirs are still
+byte-identical to a fresh render (`TestScaffoldMatchesCommittedClusters`
+says so in the framework, and the gate's drift finding says so in the
+estate — luxor, hand-bootstrapped, is the recorded exception).
 
 The apps root kustomization lists `sops-canary.yaml` before it exists. That
 is deliberate: `kustomize build` fails until [`mint`](mint.md) creates the

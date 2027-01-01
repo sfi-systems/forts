@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"embed"
+	"flag"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -167,6 +169,48 @@ type scaffoldFile struct {
 	// editNote, when set, is what the report says when edit changed an
 	// existing file — what was added, not the fresh render's note.
 	editNote string
+	// class is who owns the file after the first commit (below).
+	class renderClass
+}
+
+// renderClass is who owns a rendered file after the first commit
+// (oss/forts#345). The marks every author verb prints are the classes,
+// and each class is one rule:
+//
+//	◆ default  — the framework owns the content. The file equals the
+//	             render, or `fort check` warns; `fort scaffold --refresh`
+//	             rewrites it. An estate's change to one is a kustomize
+//	             patch beside it, never an edit of it.
+//	○ anchored — the framework owns some lines. The render's lines must
+//	             be present; the estate appends freely; nothing rewrites
+//	             it. The files the verbs append to.
+//	● owned    — the estate's from the first commit. Seeded once, never
+//	             compared, never rewritten. The host files.
+//
+// The zero value is owned: a file nobody classified is the estate's.
+type renderClass int
+
+const (
+	classOwned renderClass = iota
+	classAnchored
+	classDefault
+)
+
+// freshMark is what a fresh write of the file prints: ◆ for a default,
+// whose content the framework keeps owning, ● for the rest — new, and
+// the estate's from here. An anchored file shows its class on the
+// re-runs, as ○: kept, or appended to.
+func (c renderClass) freshMark() rune {
+	if c == classDefault {
+		return '◆'
+	}
+	return '●'
+}
+
+// scaffoldOpts are the two flags of fort scaffold.
+type scaffoldOpts struct {
+	refresh bool // rewrite the ◆ defaults that differ from the render
+	diff    bool // print the difference per ◆ default that differs; write nothing
 }
 
 // scaffold renders a host's generated surface from its manifest:
@@ -174,10 +218,13 @@ type scaffoldFile struct {
 // and, for a flux cluster, flux/clusters/<host>/ + the apps root
 // kustomization and the gateway battery under it — the files the
 // playbook-era cluster-init laid down for lab VMs, one generator for lab
-// and cloud now. Pure generator with force-no semantics per file: the
-// manifest seeds the host once, hand refinements live in the files and
-// are never clobbered; a re-run fills gaps only. The identity half (keys,
-// sops rules, deploy key, canary) is `fort mint`, run after this.
+// and cloud now. Pure generator; each file has a class (renderClass):
+// the host files are the estate's and are seeded once, the files the
+// verbs append to are anchored and gain their lines, and the flux
+// cluster files are ◆ defaults that equal the render or say so. A re-run
+// fills gaps and names the defaults that drifted; --refresh takes this
+// release's defaults. The identity half (keys, sops rules, deploy key,
+// canary) is `fort mint`, run after this.
 //
 // The gateway battery — the Gateway with its http listener, the
 // catch-all redirect, their kustomization — is every cluster fort's,
@@ -189,10 +236,23 @@ type scaffoldFile struct {
 // to an existing file, beside cluster-vars' ESTATE_NAME: a fort
 // scaffolded before the battery moved here gains it on a re-run.
 func scaffold(args []string) error {
-	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
-		return fmt.Errorf("usage: fort scaffold <host>")
+	fs := flag.NewFlagSet("scaffold", flag.ContinueOnError)
+	var o scaffoldOpts
+	fs.BoolVar(&o.refresh, "refresh", false, "rewrite the ◆ defaults that differ from this release's render (never a ● or ○ file)")
+	fs.BoolVar(&o.diff, "diff", false, "print the difference per ◆ default that differs, and write nothing")
+	var rest []string
+	for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		rest = append(rest, args[0])
+		args = args[1:]
 	}
-	host := args[0]
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	rest = append(rest, fs.Args()...)
+	if len(rest) != 1 {
+		return fmt.Errorf("usage: fort scaffold <host> [--refresh | --diff]")
+	}
+	host := rest[0]
 	if strings.HasSuffix(host, ".toml") {
 		// A manifest path (forts/web3.toml, forts#197) names its fort.
 		h, err := hostFromManifestPath(host)
@@ -200,9 +260,6 @@ func scaffold(args []string) error {
 			return err
 		}
 		host = h
-	}
-	if len(args) > 1 {
-		return fmt.Errorf("usage: fort scaffold <host>")
 	}
 	root, err := repoRoot()
 	if err != nil {
@@ -226,45 +283,260 @@ func scaffold(args []string) error {
 		p, g, d := lanBlock(ip, pf, gw, dns)
 		fmt.Printf("  lan: %s\n", lanSummary(ip, p, g, d, gw != "", len(dns) > 0))
 	}
-	written := 0
-	for _, f := range files {
-		mark, status := '●', f.note
-		if f.edit != nil && (f.content == nil || exists(root, f.path)) {
-			mark = '○'
-			raw, err := os.ReadFile(filepath.Join(root, f.path))
-			if err != nil {
-				return err
-			}
-			out, err := f.edit(string(raw))
-			if err != nil {
-				return fmt.Errorf("%s: %w", f.path, err)
-			}
-			if out == string(raw) {
-				status = "exists — kept (already listed)"
-			} else if f.editNote != "" {
-				status = f.editNote
-			}
-			if out != string(raw) {
-				if err := os.WriteFile(filepath.Join(root, f.path), []byte(out), 0o644); err != nil {
-					return err
-				}
-				written++
-			}
-		} else if exists(root, f.path) {
-			mark, status = '○', "exists — kept (scaffolding never overwrites)"
-		} else {
-			if err := os.MkdirAll(filepath.Dir(filepath.Join(root, f.path)), 0o755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(filepath.Join(root, f.path), f.content, 0o644); err != nil {
-				return err
-			}
-			written++
-		}
-		fmt.Printf("%c %-44s %s\n", mark, f.path, status)
+	written, err := applyScaffold(root, host, files, o, os.Stdout)
+	if err != nil {
+		return err
+	}
+	if o.diff {
+		fmt.Printf("\nnothing written (--diff). fort scaffold %s --refresh takes this release's defaults\n", host)
+		return nil
 	}
 	fmt.Printf("\n%d file(s) written. next: fort mint %s\n", written, host)
 	return nil
+}
+
+// applyScaffold lays the render down under root and reports each file in
+// the marked-tree shape. Force-no per file is the rule for ● and ○: an
+// existing file is kept (○), an edit appends what is missing. A ◆ default
+// that exists is compared with the render: equal prints ◆, different
+// prints ○ and names the flag, and only --refresh rewrites it. --diff
+// writes nothing and prints each difference.
+func applyScaffold(root, host string, files []scaffoldFile, o scaffoldOpts, w io.Writer) (int, error) {
+	written := 0
+	write := func(path string, b []byte) error {
+		if o.diff {
+			return nil
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(root, path), b, 0o644); err != nil {
+			return err
+		}
+		written++
+		return nil
+	}
+	for _, f := range files {
+		mark, status := f.class.freshMark(), f.note
+		switch {
+		case f.edit != nil && (f.content == nil || exists(root, f.path)):
+			mark = '○'
+			raw, err := os.ReadFile(filepath.Join(root, f.path))
+			if err != nil {
+				return written, err
+			}
+			out, err := f.edit(string(raw))
+			if err != nil {
+				return written, fmt.Errorf("%s: %w", f.path, err)
+			}
+			if out == string(raw) {
+				status = "exists — kept (already listed)"
+			} else {
+				if f.editNote != "" {
+					status = f.editNote
+				}
+				if err := write(f.path, []byte(out)); err != nil {
+					return written, err
+				}
+			}
+		case exists(root, f.path) && f.class == classDefault:
+			raw, err := os.ReadFile(filepath.Join(root, f.path))
+			if err != nil {
+				return written, err
+			}
+			switch {
+			case bytes.Equal(raw, f.content):
+				status = "matches the render"
+			case o.refresh:
+				status = "refreshed — this release's render (the previous content was a hand edit or an older render)"
+				if err := write(f.path, f.content); err != nil {
+					return written, err
+				}
+			default:
+				mark = '○'
+				status = fmt.Sprintf("exists — differs from the render (a ◆ default; fort scaffold %s --refresh takes this release's, or move the change into a patch beside it)", host)
+				if o.diff {
+					fmt.Fprintf(w, "%c %-44s %s\n", mark, f.path, status)
+					fmt.Fprint(w, renderDiff(root, f))
+					continue
+				}
+			}
+		case exists(root, f.path) && f.class == classAnchored:
+			mark, status = '○', "exists — kept (anchored: the estate appends to it; scaffolding never rewrites it)"
+		case exists(root, f.path):
+			mark, status = '○', "exists — kept (the estate's; scaffolding never overwrites it)"
+		default:
+			if o.diff {
+				status = "would be written"
+			}
+			if err := write(f.path, f.content); err != nil {
+				return written, err
+			}
+		}
+		fmt.Fprintf(w, "%c %-44s %s\n", mark, f.path, status)
+	}
+	return written, nil
+}
+
+// scaffoldDrift is the ◆ defaults of a render that exist under root and
+// differ from it: what `fort check` warns about and `--refresh` rewrites.
+func scaffoldDrift(root string, files []scaffoldFile) []scaffoldFile {
+	var out []scaffoldFile
+	for _, f := range files {
+		if f.class != classDefault || !exists(root, f.path) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(root, f.path))
+		if err != nil || bytes.Equal(raw, f.content) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// renderDiff is the committed file against the render in unified shape,
+// the committed side first so the render reads as the change. Done in
+// Go, not by a diff binary: the tool set is a declared, pinned list
+// (docs/tools.md) and a presentation helper does not earn a place in it.
+func renderDiff(root string, f scaffoldFile) string {
+	raw, err := os.ReadFile(filepath.Join(root, f.path))
+	if err != nil {
+		return "  (" + err.Error() + ")\n"
+	}
+	return unifiedDiff(f.path+" (committed)", f.path+" (this release's render)", string(raw), string(f.content))
+}
+
+// unifiedDiff is a line diff of a against b with three lines of context,
+// in the shape every reader of `diff -u` knows. A longest-common-
+// subsequence table: the inputs are rendered files of a few hundred
+// lines, where the quadratic table is nothing.
+func unifiedDiff(aName, bName, a, b string) string {
+	al, bl := splitLines(a), splitLines(b)
+	n, m := len(al), len(bl)
+	lcs := make([][]int, n+1)
+	for i := range lcs {
+		lcs[i] = make([]int, m+1)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := m - 1; j >= 0; j-- {
+			if al[i] == bl[j] {
+				lcs[i][j] = lcs[i+1][j+1] + 1
+			} else if lcs[i+1][j] >= lcs[i][j+1] {
+				lcs[i][j] = lcs[i+1][j]
+			} else {
+				lcs[i][j] = lcs[i][j+1]
+			}
+		}
+	}
+	// One op per line: ' ' same, '-' only in a, '+' only in b.
+	type op struct {
+		kind byte
+		line string
+	}
+	var ops []op
+	for i, j := 0, 0; i < n || j < m; {
+		switch {
+		case i < n && j < m && al[i] == bl[j]:
+			ops = append(ops, op{' ', al[i]})
+			i++
+			j++
+		case i < n && (j >= m || lcs[i+1][j] >= lcs[i][j+1]):
+			// A deletion before an insertion at the same point, as diff -u
+			// prints them.
+			ops = append(ops, op{'-', al[i]})
+			i++
+		default:
+			ops = append(ops, op{'+', bl[j]})
+			j++
+		}
+	}
+	const context = 3
+	var out strings.Builder
+	fmt.Fprintf(&out, "--- %s\n+++ %s\n", aName, bName)
+	aLine, bLine := 1, 1
+	for k := 0; k < len(ops); {
+		if ops[k].kind == ' ' {
+			aLine++
+			bLine++
+			k++
+			continue
+		}
+		// A hunk: from context lines before the first change to context
+		// lines after the last change that is within 2*context of it.
+		start := k - context
+		if start < 0 {
+			start = 0
+		}
+		end := k
+		for last := k; end < len(ops); end++ {
+			if ops[end].kind != ' ' {
+				last = end
+			} else if end-last > 2*context {
+				break
+			}
+		}
+		stop := end
+		if stop > len(ops) {
+			stop = len(ops)
+		}
+		// Trim trailing context beyond `context` lines after the last change.
+		last := k
+		for x := k; x < stop; x++ {
+			if ops[x].kind != ' ' {
+				last = x
+			}
+		}
+		if stop > last+1+context {
+			stop = last + 1 + context
+		}
+		aStart, bStart := aLine, bLine
+		for x := k - 1; x >= start; x-- { // the leading context is behind the counters
+			aStart--
+			bStart--
+		}
+		aCount, bCount := 0, 0
+		for x := start; x < stop; x++ {
+			switch ops[x].kind {
+			case ' ':
+				aCount++
+				bCount++
+			case '-':
+				aCount++
+			case '+':
+				bCount++
+			}
+		}
+		fmt.Fprintf(&out, "@@ -%d,%d +%d,%d @@\n", aStart, aCount, bStart, bCount)
+		for x := start; x < stop; x++ {
+			out.WriteByte(ops[x].kind)
+			out.WriteString(ops[x].line)
+			out.WriteByte('\n')
+			switch ops[x].kind {
+			case ' ':
+				if x >= k {
+					aLine++
+					bLine++
+				}
+			case '-':
+				aLine++
+			case '+':
+				bLine++
+			}
+		}
+		k = stop
+	}
+	return out.String()
+}
+
+// splitLines is the lines of s without their newlines; a trailing
+// newline ends the last line and adds none.
+func splitLines(s string) []string {
+	if s == "" {
+		return nil
+	}
+	s = strings.TrimSuffix(s, "\n")
+	return strings.Split(s, "\n")
 }
 
 // hostFromManifestPath is the fort a path to its manifest names:
@@ -422,9 +694,13 @@ func renderScaffold(host string, entry manifest.Host, est estate.Estate) ([]scaf
 		hostTpl, hostNote = "host-plain.nix.gotpl", "plain fort shape ("+runtime+", the ops account + the ops verbs; no k3s/flux)"
 	}
 	hostDir := filepath.Join("nixos/hosts", host)
-	plan := []struct{ path, tpl, note string }{
-		{filepath.Join(hostDir, "default.nix"), hostTpl, hostNote},
-		{filepath.Join(hostDir, "secrets.nix"), "secrets.nix.gotpl", "sops-nix wiring (host key → age)"},
+	type planned struct {
+		path, tpl, note string
+		class           renderClass
+	}
+	plan := []planned{
+		{filepath.Join(hostDir, "default.nix"), hostTpl, hostNote, classOwned},
+		{filepath.Join(hostDir, "secrets.nix"), "secrets.nix.gotpl", "sops-nix wiring (host key → age)", classOwned},
 	}
 	if view.Plain {
 		// No fleet surface: no cluster dir, no apps root, no canary home.
@@ -435,22 +711,27 @@ func renderScaffold(host string, entry manifest.Host, est estate.Estate) ([]scaf
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", p.tpl, err)
 			}
-			out = append(out, withLinksEdit(scaffoldFile{path: p.path, content: b, note: p.note}, p.tpl, entry))
+			out = append(out, withLinksEdit(scaffoldFile{path: p.path, content: b, note: p.note, class: p.class}, p.tpl, entry))
 		}
 		return out, nil
 	}
+	// The classes (renderClass): the flux cluster files and the battery's
+	// two objects are ◆ defaults — the committed ones are byte-identical to
+	// a fresh render, and the tests say so; cluster-vars and the two
+	// kustomizations are ○ anchored — the files add and a layer's scaffold
+	// append to; the host files above are ● the estate's.
 	clusters := filepath.Join("flux/clusters", host)
 	plan = append(plan,
-		struct{ path, tpl, note string }{filepath.Join(clusters, "flux-system/flux-operator.yaml"), "flux-operator.yaml.gotpl", ""},
-		struct{ path, tpl, note string }{filepath.Join(clusters, "flux-system/flux-instance.yaml"), "flux-instance.yaml.gotpl", "sync path flux/clusters/" + host},
-		struct{ path, tpl, note string }{filepath.Join(clusters, "flux-system/kustomization.yaml"), "flux-system-kustomization.yaml.gotpl", ""},
-		struct{ path, tpl, note string }{filepath.Join(clusters, "cluster-vars.yaml"), "cluster-vars.yaml.gotpl", "CLUSTER_NAME " + host + ", ESTATE_NAME " + view.Estate + ", MESH_IP " + view.MeshIP},
-		struct{ path, tpl, note string }{filepath.Join(clusters, "infrastructure.yaml"), "infrastructure.yaml.gotpl", "infra-controllers + infrastructure (shared layer)"},
-		struct{ path, tpl, note string }{filepath.Join(clusters, "apps.yaml"), "apps.yaml.gotpl", "→ flux/apps/" + host},
-		struct{ path, tpl, note string }{filepath.Join("flux/apps", host, "kustomization.yaml"), "apps-kustomization.yaml.gotpl", "root list: sops-canary (listed, absent until fort mint), gateway"},
-		struct{ path, tpl, note string }{filepath.Join("flux/apps", host, "gateway/gateway.yaml"), "gateway.yaml.gotpl", "the Gateway, http listener only; fort add appends a listener per app"},
-		struct{ path, tpl, note string }{filepath.Join("flux/apps", host, "gateway/redirect-https.yaml"), "gateway-redirect-https.yaml.gotpl", "catch-all http→https 301"},
-		struct{ path, tpl, note string }{filepath.Join("flux/apps", host, "gateway/kustomization.yaml"), "gateway-kustomization.yaml.gotpl", "gateway.yaml, redirect-https.yaml; fort add appends the certificates and the listener patches"},
+		planned{filepath.Join(clusters, "flux-system/flux-operator.yaml"), "flux-operator.yaml.gotpl", "", classDefault},
+		planned{filepath.Join(clusters, "flux-system/flux-instance.yaml"), "flux-instance.yaml.gotpl", "sync path flux/clusters/" + host, classDefault},
+		planned{filepath.Join(clusters, "flux-system/kustomization.yaml"), "flux-system-kustomization.yaml.gotpl", "", classDefault},
+		planned{filepath.Join(clusters, "cluster-vars.yaml"), "cluster-vars.yaml.gotpl", "CLUSTER_NAME " + host + ", ESTATE_NAME " + view.Estate + ", MESH_IP " + view.MeshIP, classAnchored},
+		planned{filepath.Join(clusters, "infrastructure.yaml"), "infrastructure.yaml.gotpl", "infra-controllers + infrastructure (shared layer)", classDefault},
+		planned{filepath.Join(clusters, "apps.yaml"), "apps.yaml.gotpl", "→ flux/apps/" + host, classDefault},
+		planned{filepath.Join("flux/apps", host, "kustomization.yaml"), "apps-kustomization.yaml.gotpl", "root list: sops-canary (listed, absent until fort mint), gateway", classAnchored},
+		planned{filepath.Join("flux/apps", host, "gateway/gateway.yaml"), "gateway.yaml.gotpl", "the Gateway, http listener only; fort add appends a listener per app", classDefault},
+		planned{filepath.Join("flux/apps", host, "gateway/redirect-https.yaml"), "gateway-redirect-https.yaml.gotpl", "catch-all http→https 301", classDefault},
+		planned{filepath.Join("flux/apps", host, "gateway/kustomization.yaml"), "gateway-kustomization.yaml.gotpl", "gateway.yaml, redirect-https.yaml; fort add appends the certificates and the listener patches", classAnchored},
 	)
 	var out []scaffoldFile
 	for _, p := range plan {
@@ -458,7 +739,7 @@ func renderScaffold(host string, entry manifest.Host, est estate.Estate) ([]scaf
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", p.tpl, err)
 		}
-		f := withLinksEdit(scaffoldFile{path: p.path, content: b, note: p.note}, p.tpl, entry)
+		f := withLinksEdit(scaffoldFile{path: p.path, content: b, note: p.note, class: p.class}, p.tpl, entry)
 		if p.tpl == "cluster-vars.yaml.gotpl" {
 			// A cluster scaffolded before ESTATE_NAME existed (forts#50)
 			// gains the line: the shared layer references it, and flux's

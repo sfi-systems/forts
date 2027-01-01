@@ -532,3 +532,153 @@ func TestLanBlockDefaults(t *testing.T) {
 		}
 	}
 }
+
+// The three classes (oss/forts#345): the flux cluster files and the
+// battery's objects are ◆ defaults, the files the verbs append to are ○
+// anchored, the host files are ● the estate's. A file nobody classified
+// would be owned (the zero value), which is why every default is named
+// here: a new template lands in a class on purpose.
+func TestScaffoldClasses(t *testing.T) {
+	hosts, problems, err := manifest.LoadAll("testdata")
+	if err != nil || len(problems) > 0 {
+		t.Fatal(err, problems)
+	}
+	want := map[string]renderClass{
+		"nixos/hosts/lab-fort/default.nix":                      classOwned,
+		"nixos/hosts/lab-fort/secrets.nix":                      classOwned,
+		"flux/clusters/lab-fort/flux-system/flux-operator.yaml": classDefault,
+		"flux/clusters/lab-fort/flux-system/flux-instance.yaml": classDefault,
+		"flux/clusters/lab-fort/flux-system/kustomization.yaml": classDefault,
+		"flux/clusters/lab-fort/cluster-vars.yaml":              classAnchored,
+		"flux/clusters/lab-fort/infrastructure.yaml":            classDefault,
+		"flux/clusters/lab-fort/apps.yaml":                      classDefault,
+		"flux/apps/lab-fort/kustomization.yaml":                 classAnchored,
+		"flux/apps/lab-fort/gateway/gateway.yaml":               classDefault,
+		"flux/apps/lab-fort/gateway/redirect-https.yaml":        classDefault,
+		"flux/apps/lab-fort/gateway/kustomization.yaml":         classAnchored,
+	}
+	files := render(t, "lab-fort", hosts["lab-fort"])
+	if len(files) != len(want) {
+		t.Fatalf("%d files rendered, %d classified", len(files), len(want))
+	}
+	for _, f := range files {
+		c, ok := want[f.path]
+		if !ok {
+			t.Errorf("%s: not in the class table", f.path)
+			continue
+		}
+		if f.class != c {
+			t.Errorf("%s: class %v, want %v", f.path, f.class, c)
+		}
+	}
+	for _, f := range render(t, "plain-fort", hosts["plain-fort"]) {
+		if f.class != classOwned {
+			t.Errorf("%s: a plain fort's files are the estate's, got %v", f.path, f.class)
+		}
+	}
+	if classOwned.freshMark() != '●' || classAnchored.freshMark() != '●' || classDefault.freshMark() != '◆' {
+		t.Error("a fresh write prints ◆ for a default and ● for the rest")
+	}
+}
+
+// applyScaffold: a fresh render prints the class marks; a re-run keeps
+// the estate's files, appends to the anchored ones, and names a ◆
+// default that drifted without touching it; --refresh rewrites that
+// default and nothing else; --diff writes nothing.
+func TestApplyScaffoldRefresh(t *testing.T) {
+	hosts, problems, err := manifest.LoadAll("testdata")
+	if err != nil || len(problems) > 0 {
+		t.Fatal(err, problems)
+	}
+	root := t.TempDir()
+	files := render(t, "lab-fort", hosts["lab-fort"])
+	apply := func(o scaffoldOpts) (string, int) {
+		var b strings.Builder
+		n, err := applyScaffold(root, "lab-fort", files, o, &b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.String(), n
+	}
+	const (
+		def      = "flux/clusters/lab-fort/apps.yaml"
+		owned    = "nixos/hosts/lab-fort/default.nix"
+		anchored = "flux/apps/lab-fort/kustomization.yaml"
+	)
+	rep, n := apply(scaffoldOpts{})
+	if n != len(files) {
+		t.Fatalf("fresh: %d written, want %d", n, len(files))
+	}
+	if !strings.Contains(rep, "◆ "+def) || !strings.Contains(rep, "● "+owned) || !strings.Contains(rep, "● "+anchored) {
+		t.Errorf("fresh report marks:\n%s", rep)
+	}
+	// The estate edits one of each.
+	writeFile(t, root, def, readFile(t, filepath.Join(root, def))+"# a hand edit\n")
+	writeFile(t, root, owned, readFile(t, filepath.Join(root, owned))+"# the estate's service\n")
+	writeFile(t, root, anchored, readFile(t, filepath.Join(root, anchored))+"  - estate-thing\n")
+	rep, n = apply(scaffoldOpts{})
+	if n != 0 {
+		t.Errorf("re-run wrote %d files:\n%s", n, rep)
+	}
+	if !strings.Contains(rep, "○ "+def) || !strings.Contains(rep, "differs from the render (a ◆ default; fort scaffold lab-fort --refresh") {
+		t.Errorf("a drifted default is named:\n%s", rep)
+	}
+	if !strings.Contains(rep, "○ "+owned) || !strings.Contains(rep, "the estate's; scaffolding never overwrites it") {
+		t.Errorf("an owned file is kept:\n%s", rep)
+	}
+	if !strings.Contains(rep, "○ "+anchored) || !strings.Contains(rep, "already listed") {
+		t.Errorf("an anchored file is kept:\n%s", rep)
+	}
+	if len(scaffoldDrift(root, files)) != 1 || scaffoldDrift(root, files)[0].path != def {
+		t.Errorf("drift: %v", scaffoldDrift(root, files))
+	}
+	// --diff: the difference, nothing written.
+	before := readFile(t, filepath.Join(root, def))
+	rep, n = apply(scaffoldOpts{diff: true})
+	if n != 0 || readFile(t, filepath.Join(root, def)) != before {
+		t.Errorf("--diff wrote something (%d):\n%s", n, rep)
+	}
+	if !strings.Contains(rep, "--- "+def+" (committed)") || !strings.Contains(rep, "-# a hand edit") {
+		t.Errorf("--diff shows the hand edit as the committed side:\n%s", rep)
+	}
+	// --refresh: the default is the render again; the other two stand.
+	rep, n = apply(scaffoldOpts{refresh: true})
+	if n != 1 || !strings.Contains(rep, "◆ "+def) || !strings.Contains(rep, "refreshed") {
+		t.Errorf("--refresh: %d written:\n%s", n, rep)
+	}
+	for _, f := range files {
+		got := readFile(t, filepath.Join(root, f.path))
+		switch f.path {
+		case def:
+			if got != string(f.content) {
+				t.Errorf("%s: not the render after --refresh", f.path)
+			}
+		case owned:
+			if !strings.HasSuffix(got, "# the estate's service\n") {
+				t.Errorf("%s: --refresh touched an owned file", f.path)
+			}
+		case anchored:
+			if !strings.Contains(got, "  - estate-thing\n") {
+				t.Errorf("%s: --refresh touched an anchored file", f.path)
+			}
+		}
+	}
+	if len(scaffoldDrift(root, files)) != 0 {
+		t.Error("drift after --refresh")
+	}
+}
+
+// unifiedDiff: the shape of `diff -u` without the binary — a header, a
+// hunk per run of changes with three lines of context, the counts right.
+func TestUnifiedDiff(t *testing.T) {
+	a := "a\nb\nc\nd\ne\nf\ng\nh\ni\n"
+	b := "a\nb\nc\nd\nE\nf\ng\nh\ni\nj\n"
+	got := unifiedDiff("x (committed)", "x (render)", a, b)
+	want := "--- x (committed)\n+++ x (render)\n@@ -2,8 +2,9 @@\n b\n c\n d\n-e\n+E\n f\n g\n h\n i\n+j\n"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if d := unifiedDiff("x", "y", "same\n", "same\n"); d != "--- x\n+++ y\n" {
+		t.Errorf("equal inputs: %q", d)
+	}
+}

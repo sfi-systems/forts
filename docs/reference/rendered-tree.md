@@ -1,12 +1,40 @@
 # The rendered tree — why the files init, scaffold and add write are shaped as they are
 
 `fort estate init`, `fort scaffold` and `fort add` render configuration,
-not prose: the files carry no commentary, and the estate owns them from
-the first commit. This page
+not prose: the files carry no commentary. Who owns a file after the
+first commit is its class — the mark the report printed when it was
+written ("The three classes", below): the estate owns the `●` files
+outright and the lines it adds to the `○` files; the `◆` defaults stay
+the framework's and regenerate. This page
 holds the reasons behind the shapes, so a reader of a bare file can find
 the why here. What each file *is* and where it sits is the render list in
 [init.md](init.md), "What it renders"; the keys of `estate.toml` are
 there too.
+
+## The three classes
+
+A rendered file is one of three things, and the mark is the class
+(oss/forts#345; [scaffold.md](scaffold.md) has the verb's side):
+
+| mark | class | owner | the rule |
+| --- | --- | --- | --- |
+| `◆` | default | the framework | equal to the render, or the gate warns; `--refresh` rewrites it |
+| `○` | anchored | both | the render's lines present; the estate appends; never rewritten |
+| `●` | owned | the estate | seeded once; never compared; never rewritten |
+
+**A change to a default is a patch beside it, not an edit of it.** The
+anchored kustomization that lists the default takes a `patches:` entry,
+and the patch file sits in the same directory — an `estate/` name for
+the file or a subdirectory marks it as the estate's to a reader. The
+default then regenerates under the patch, and the gate has nothing to
+say. A change every estate wants goes upstream as the new default; a
+value one estate sets goes into the manifest or a layer's table as a
+knob. Those are the three exits a drift warning names.
+
+The header of a rendered file stays empty. The class lives in the
+render plan and in this table, and the gate names it in its finding; a
+layer whose renders carry prose may add a line, and that is the
+layer's call.
 
 ## Lines the verbs read
 

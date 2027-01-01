@@ -31,6 +31,14 @@ Per fort (every run):
   names `fort scaffold <fort>`. The battery is the core's to judge; a
   layer's check judges the entries it appended and nothing else
   (oss/fort-layers#13)
+- the fort's `◆` defaults equal what this release's `fort scaffold`
+  renders ([scaffold](scaffold.md), "The three classes"): each one that
+  differs is a warning that names `fort scaffold <fort> --refresh` and
+  the patch-beside-it rule; all matching is one `✓`. A warning, never
+  an error — a bump PR's gate is where a release's changed default
+  speaks first ([release.md](release.md), "The bump"), and a file the
+  verb can refresh must not turn an estate red. Host files and anchored
+  files are not compared here
 - the fort's two flux layers `kustomize build`, as do the shared
   infrastructure layers (built once per run)
 - strict envsubst is satisfiable: every `${VAR}` the built layers
