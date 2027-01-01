@@ -37,9 +37,10 @@
 #   - Gating on last-attempted (not last-succeeded) rev means a failing
 #     commit gets exactly one try — no eval-crash loop across ticks — and
 #     the NixosUpgradeFailed alert fires once. The next push to main (or
-#     `nixos-pull`) retries. If the forge is unreachable the gate lets
-#     the run proceed and fail loudly rather than skipping silently
-#     forever.
+#     `nixos-pull`) retries. If the forge is unreachable the gate skips
+#     for a grace (forgeGraceSec, ten minutes), then fails the unit
+#     loudly on every tick rather than skipping silently forever: a
+#     forge restart does not page, an outage does (#349).
 #   - The way back: `sudo nixos-rollback <generation>` (ops/nixos-
 #     rollback.nix) switches to a prior generation and PINS the loop
 #     there — the gate skips while the host is on that generation, a
@@ -66,9 +67,9 @@
 #     path. This module is the hybrid's "patch" leg — routine changes land
 #     within a minute or two of merging; majors are deliberate.
 #   - A failed switch fails nixos-upgrade.service and stays on the old
-#     generation (atomic) — and so does an unreachable forge (gate exit
-#     255; nix would otherwise rebuild the cached clone and report
-#     success); the failure is visible in journald (and a log shipper's stream)
+#     generation (atomic) — and so does a forge unreachable past the
+#     grace (gate exit 255; nix would otherwise rebuild the cached clone
+#     and report success); the failure is visible in journald (and a log shipper's stream)
 #     ({job="systemd"} SYSTEMD_UNIT="nixos-upgrade.service"). The
 #     NixosUpgradeFailed rule of a monitoring hub
 #     alerts on it. switch-to-configuration exit 4 is NOT a failed
@@ -149,6 +150,19 @@ let
   # 12h+ on 2026-09-13 (resolver stuck, the forge's name NXDOMAIN). Exit 255
   # trips a hub's NixosUpgradeFailed rule the same as a failed switch.
   #
+  # But not on the first tick (#349). One failed ls-remote was a unit
+  # failure, so a forge restart or one lost connect paged as a failed
+  # rebuild (sfi-dev, 2027-01-01: one 135s connect timeout, one alert,
+  # nothing to rebuild). The gate now keeps the time of the first failure
+  # in the state dir: a tick inside forgeGraceSec is a clean skip (exit
+  # 1) with a log line and a metric, the first tick past it exits 255,
+  # and every later tick does too until the forge answers. The hub's
+  # rule keeps its meaning — a failed switch, or a forge gone for longer
+  # than a restart — without a threshold that would hide the one line a
+  # failed switch writes. The same accounting takes a call that hangs:
+  # every call to the forge runs under `timeout 60` (the comment in the
+  # gate says why a hang is the worse case).
+  #
   # Path granularity: the trees below are everything the host closure
   # reads from the repo (the flake under nixos/, peers.json, and the
   # cluster's flux-instance.yaml). A tip that leaves them untouched is a
@@ -183,27 +197,73 @@ let
     fi
 
     git=${pkgs.git}/bin/git
-    remote=$($git ls-remote ${repoUrl} refs/heads/main | ${pkgs.coreutils}/bin/cut -f1)
-    if [ -z "$remote" ]; then
-      echo "gate: cannot read main's tip from ${repoUrl} — failing the unit (a rebuild from the cached clone would hide this)"
+    # Every call to the forge is bounded. A forge that accepts the ssh
+    # connection and then stalls on its backend is the degraded forge,
+    # and ConnectTimeout does not see it; the unit is Type=oneshot, which
+    # has no start timeout, and the timer drops the elapses that fall
+    # inside a running unit, so one hung probe would park the loop for
+    # good with nothing failing — the silent freeze by another road.
+    # 60s is generous for a ref advertisement or a depth-1 fetch of one
+    # branch; a call that runs out lands in the grace accounting below
+    # like a refused connect.
+    bounded="${pkgs.coreutils}/bin/timeout 60"
+    since_marker="$STATE_DIRECTORY/forge-unreachable-since"
+    unreachable_metric=${textfileDir}/nixos-forge-unreachable.prom
+
+    # $1 names the call that failed. The grace is wall-clock, not ticks: a
+    # tick that waits out a timeout is still one tick. The metric is the
+    # hold, for a hub's rules and the fort's dashboard; forge_answers
+    # removes it once a tick has read everything it needed.
+    forge_unreachable() {
+      now=$(${pkgs.coreutils}/bin/date +%s)
+      if [ -e "$since_marker" ]; then
+        since=$(${pkgs.coreutils}/bin/cat "$since_marker")
+      else
+        since=$now
+        printf '%s\n' "$since" > "$since_marker"
+      fi
+      tmp=$(${pkgs.coreutils}/bin/mktemp ${textfileDir}/.nixos-forge-unreachable.prom.XXXXXX)
+      printf 'node_nixos_forge_unreachable_since_seconds %s\n' "$since" > "$tmp"
+      ${pkgs.coreutils}/bin/chmod 0644 "$tmp"
+      ${pkgs.coreutils}/bin/mv "$tmp" "$unreachable_metric"
+      if [ $((now - since)) -lt ${toString cfg.forgeGraceSec} ]; then
+        echo "gate: $1 from ${repoUrl} (unreachable for $((now - since))s of a ${toString cfg.forgeGraceSec}s grace); skipping this tick — the unit fails once the grace runs out"
+        exit 1
+      fi
+      echo "gate: $1 from ${repoUrl} for $((now - since))s, past the ${toString cfg.forgeGraceSec}s grace — failing the unit (a rebuild from the cached clone would hide this)"
       exit 255
-    fi
+    }
+    forge_answers() {
+      if [ -e "$since_marker" ]; then
+        echo "gate: the forge answers again after $(( $(${pkgs.coreutils}/bin/date +%s) - $(${pkgs.coreutils}/bin/cat "$since_marker") ))s"
+        ${pkgs.coreutils}/bin/rm -f "$since_marker" "$unreachable_metric"
+      fi
+    }
+
+    remote=$($bounded $git ls-remote ${repoUrl} refs/heads/main | ${pkgs.coreutils}/bin/cut -f1)
+    if [ -z "$remote" ]; then forge_unreachable "cannot read main's tip"; fi
     marker="$STATE_DIRECTORY/last-attempted-rev"
     tree_marker="$STATE_DIRECTORY/last-attempted-trees"
     last=""
     if [ -e "$marker" ]; then last=$(${pkgs.coreutils}/bin/cat "$marker"); fi
     if [ "$remote" = "$last" ]; then
+      forge_answers
       echo "gate: main unchanged at ''${remote:0:7}; skipping"
       exit 1
     fi
 
-    # Shallow bare mirror of main, just enough to read tree ids.
+    # Shallow bare mirror of main, just enough to read tree ids. A clone
+    # that runs out may leave a partial directory; it goes, so the next
+    # tick clones afresh instead of fetching into a broken repo.
     repo="$STATE_DIRECTORY/main.git"
     if [ ! -d "$repo" ]; then
-      $git clone --quiet --bare --depth=1 --no-tags --branch main ${repoUrl} "$repo"
+      $bounded $git clone --quiet --bare --depth=1 --no-tags --branch main ${repoUrl} "$repo" \
+        || { ${pkgs.coreutils}/bin/rm -rf "$repo"; forge_unreachable "cannot clone main"; }
     else
-      $git -C "$repo" fetch --quiet --depth=1 --no-tags origin +refs/heads/main:refs/heads/main
+      $bounded $git -C "$repo" fetch --quiet --depth=1 --no-tags origin +refs/heads/main:refs/heads/main \
+        || forge_unreachable "cannot fetch main"
     fi
+    forge_answers
     trees=$($git -C "$repo" rev-parse ${lib.concatMapStringsSep " " (t: "\"$remote:${t}\"") closureTrees} \
       | ${pkgs.coreutils}/bin/sha256sum | ${pkgs.coreutils}/bin/cut -c1-16)
     last_trees=""
@@ -297,6 +357,21 @@ in
       description = "Jitter so the fleet's ticks (and their ls-remotes against the forge) don't line up.";
     };
 
+    forgeGraceSec = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 600;
+      description = ''
+        Seconds the gate tolerates an unreachable forge before it fails
+        the unit (#349). A failed ls-remote inside the window is a clean
+        skip: a log line and the node_nixos_forge_unreachable_since_seconds
+        metric, nothing else. The first tick past the window fails
+        nixos-upgrade.service — what a hub's NixosUpgradeFailed rule
+        sees — and every later tick fails it until the forge answers.
+        Ten minutes outlasts a forge restart and not an outage. 0 fails
+        on the first tick, the behaviour before #349.
+      '';
+    };
+
     # Retention (#423). The loop makes a generation per closure-relevant
     # merge and nothing else ever removes one, so the loop owns the
     # bound too. The window is the rollback depth: nixos-rollback can
@@ -355,7 +430,7 @@ in
 
   imports = [
     ./estate.nix # sfi.estate.authRoute, sfi.estate.knownHosts
-    ./textfile-metrics.nix # nixos-{attempted,applied,effective}.prom
+    ./textfile-metrics.nix # nixos-{attempted,applied,effective,forge-unreachable}.prom
     ./ops/ops-commands.nix # nixos-pull is an ops verb
     ./ops/nixos-rollback.nix # nixos-rollback: prior generation + pin
     ./ops/nixos-revision.nix # nixos-revision: what the host runs (#185)
@@ -452,6 +527,11 @@ in
           "-i ${config.sops.secrets.flux-git-deploy-key.path}"
           "-o UserKnownHostsFile=${knownHostsFile}"
           "-o IdentitiesOnly=yes"
+          # A forge that does not answer costs a tick 15s, not the
+          # kernel's SYN retries (135s on sfi-dev, 2027-01-01; #349). The
+          # minutely timer drops the elapses that fall inside a running
+          # unit, so a long wait is also a lost tick.
+          "-o ConnectTimeout=15"
         ];
       };
       serviceConfig = {

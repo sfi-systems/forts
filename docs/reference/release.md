@@ -259,7 +259,12 @@ the way back:
   generation, the unit fails, and a monitoring hub's
   `NixosUpgradeFailed` alert fires once. The gate records the attempt,
   so a failing commit gets one try per fort, not a crash loop; the next
-  merge, or `sudo nixos-pull`, retries.
+  merge, or `sudo nixos-pull`, retries. A forge the fort cannot reach
+  is not a failed switch either: the gate skips for ten minutes
+  (`sfi.auto-rebuild.forgeGraceSec`) and then fails the unit on every
+  tick until the forge answers, so a forge restart stays quiet and an
+  outage fires the same alert — nix would otherwise rebuild the cached
+  clone and report green (forts#349).
 - **The way back is a generation, chosen offline.** `sudo nixos-rollback
   <generation>` switches a fort to a prior generation and pins the loop
   there; the pin is a metric, and a forgotten one nags after six hours
